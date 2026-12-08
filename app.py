@@ -5,6 +5,12 @@ import pickle
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
+import sklearn
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 import streamlit as st
 
 st.set_page_config(page_title="World Happiness Report", layout="wide")
@@ -17,8 +23,37 @@ def load_data() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 @st.cache_resource
 def load_bundle() -> dict:
-    with open("happiness_model.pkl", "rb") as f:
-        return pickle.load(f)
+    try:
+        with open("happiness_model.pkl", "rb") as f:
+            b = pickle.load(f)
+        if b.get("sklearn_version") == sklearn.__version__:
+            return b
+    except Exception:
+        pass
+
+    df_local = pd.read_csv("cleaned_happiness_2019.csv")
+    factors_local = [
+        "GDP per capita", "Social support", "Healthy life expectancy",
+        "Freedom to make life choices", "Generosity", "Perceptions of corruption",
+    ]
+    Xtrain, Xtest, ytrain, ytest = train_test_split(df_local[factors_local], df_local["Score"], test_size=0.3, random_state=42)
+    pipe = Pipeline([("scaler", StandardScaler()), ("model", LinearRegression())])
+    pipe.fit(Xtrain, ytrain)
+    ypred = pipe.predict(Xtest)
+    coefs = pipe.named_steps["model"].coef_
+    weights = pd.DataFrame({
+        "Factor": factors_local,
+        "Standardized Coefficient": [round(float(c), 4) for c in coefs],
+        "Absolute Impact": [round(abs(float(c)), 4) for c in coefs],
+        "Correlation with Score": [round(float(df_local[f].corr(df_local["Score"])), 4) for f in factors_local],
+    }).sort_values("Absolute Impact", ascending=False).reset_index(drop=True)
+    return {
+        "pipeline": pipe,
+        "features": factors_local,
+        "mae": round(float(mean_absolute_error(ytest, ypred)), 4),
+        "r2": round(float(r2_score(ytest, ypred)), 4),
+        "weights": weights.to_dict(orient="records"),
+    }
 
 
 df_2019, df_multi = load_data()
