@@ -40,3 +40,7 @@ It is widely used for exploratory analysis, correlation vs. causation discussion
 - Domain: Economics and Well-Being Analytics
 
 This dataset is ideal for learners practicing regression interpretation and understanding why correlation does not imply causation.
+
+## Live App
+
+[World Happiness Report (Streamlit)](https://worldhappinessreport-4jombgipnoyg8khwvatf8a.streamlit.app)
